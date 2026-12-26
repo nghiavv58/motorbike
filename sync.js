@@ -49,8 +49,29 @@ export function save(kind, id, value) {
   timer = setTimeout(() => push().catch(e => report(e.message)), 2000);
 }
 
+const SETTINGS_KEY = 'motorbike';
+
+/** Lưu cài đặt trên máy, đã đăng nhập thì lưu cả theo tài khoản. */
+export function saveSettings(value) {
+  store.set('settings', value);
+  store.set('dirty.settings', true);
+  if (session()) push().catch(e => report(e.message));
+}
+
+async function pushSettings(keepalive) {
+  if (!store.get('dirty.settings', false)) return;
+  store.set('dirty.settings', false);
+  try {
+    await api('POST', 'user-settings', { key: SETTINGS_KEY, value: store.get('settings', {}) }, keepalive);
+  } catch (e) {
+    store.set('dirty.settings', true);
+    throw e;
+  }
+}
+
 async function push(keepalive = false) {
   clearTimeout(timer);
+  await pushSettings(keepalive);
   for (const [kind, k] of Object.entries(KINDS)) {
     const sent = local(kind), ids = Object.keys(dirty(kind)).filter(id => sent[id]);
     if (!ids.length) continue;
@@ -62,8 +83,13 @@ async function push(keepalive = false) {
   }
 }
 
-function clearLocal() {
+function clearProgress() {
   for (const kind of Object.keys(KINDS)) { store.remove(kind); store.remove(`dirty.${kind}`); }
+}
+function clearLocal() {
+  clearProgress();
+  store.remove('settings');
+  store.remove('dirty.settings');
 }
 
 /** Lấy tiến độ từ máy chủ về và gửi phần còn thiếu lên. */
@@ -77,7 +103,11 @@ export async function pull() {
   }
   store.set('owner', me);
 
-  const rows = await Promise.all(Object.values(KINDS).map(k => api('GET', k.path)));
+  const [saved, ...rows] = await Promise.all([
+    api('GET', `user-settings?key=eq.${SETTINGS_KEY}&select=value`), ...Object.values(KINDS).map(k => api('GET', k.path)),
+  ]);
+  // Cài đặt vừa đổi trên máy này thì giữ, còn lại theo tài khoản
+  if (saved[0] && !store.get('dirty.settings', false)) store.set('settings', saved[0].value);
   Object.entries(KINDS).forEach(([kind, k], i) => {
     const server = Object.fromEntries(rows[i].map(row => [k.key(row), k.toLocal(row)]));
     const mine = local(kind), left = dirty(kind);
@@ -96,7 +126,7 @@ export async function pull() {
 export async function reset() {
   clearTimeout(timer);
   if (session()) for (const k of Object.values(KINDS)) await api('DELETE', k.path);
-  clearLocal();
+  clearProgress();
 }
 
 /** Trước khi đăng xuất: gửi nốt lên máy chủ rồi xoá khỏi máy, để người dùng sau không thấy. */

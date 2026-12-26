@@ -1,5 +1,6 @@
 import { API } from './config.js';
 import { finishLogin, login, logout, session } from './auth.js';
+import { sendFeedback } from './feedback.js';
 import { store } from './store.js';
 import * as sync from './sync.js';
 
@@ -13,7 +14,9 @@ const EXAM = DATA.exam;
 let stats, results;
 function loadProgress() { stats = store.get('stats', {}); results = store.get('results', {}); }
 loadProgress();
-let settings = store.get('settings', { shuffle: false });
+let settings;
+function loadSettings() { settings = store.get('settings', { shuffle: false }); }
+loadSettings();
 function record(id, ok) {
   const s = { r: ok, w: (stats[id]?.w ?? 0) + (ok ? 0 : 1), at: Date.now() };
   stats[id] = s; sync.save('stats', id, s);
@@ -86,7 +89,15 @@ function home() {
         <span>Trộn thứ tự đáp án <span class="muted">(học theo nội dung, không theo số thứ tự)</span></span></label>
       <p><button class="btn danger" id="reset">Xoá tiến độ học</button></p>
       <p class="muted">Bộ 250 câu hạng A1 (Công văn 2262/CSGT-P5). Số câu theo bộ 600. ${session() ? 'Tiến độ lưu theo tài khoản của bạn.' : 'Tiến độ lưu trên trình duyệt của máy này.'}</p>
-    </div>`;
+    </div>
+
+    ${API ? `<h2>Góp ý</h2>
+    <form class="card" id="feedback">
+      <textarea id="feedback-text" rows="3" maxlength="4900" required placeholder="Câu nào sai, cần thêm gì…" aria-label="Nội dung góp ý"></textarea>
+      <p class="muted" id="feedback-note" role="status">Không cần đăng nhập.</p>
+      <button class="btn primary">Gửi góp ý</button>
+    </form>` : ''}`;
+  if (API) $('#feedback').onsubmit = submitFeedback;
   $('#view').querySelectorAll('[data-topic]').forEach(b => b.onclick = () => {
     const i = +b.dataset.topic; study(DATA.topics[i], ALL.filter(q => q.t === i));
   });
@@ -100,7 +111,7 @@ function home() {
     const qs = ALL.filter(isWrong).sort((a, b) => stats[b.id].w - stats[a.id].w);
     qs.length ? study('Câu hay sai', qs) : alert('Chưa có câu sai nào. Hãy học hoặc làm đề trước.');
   };
-  $('#opt-shuffle').onchange = e => { settings.shuffle = e.target.checked; store.set('settings', settings); };
+  $('#opt-shuffle').onchange = e => { settings.shuffle = e.target.checked; sync.saveSettings(settings); };
   $('#reset').onclick = () => {
     if (!confirm('Xoá toàn bộ tiến độ học và kết quả thi?')) return;
     sync.reset().then(() => { loadProgress(); home(); }, e => alert(`Chưa xoá được: ${e.message}`));
@@ -240,6 +251,24 @@ function review(title, items, score, passed, lietFail) {
   draw();
 }
 
+// ---------- góp ý ----------
+async function submitFeedback(e) {
+  e.preventDefault();
+  const form = e.target, button = form.querySelector('button'), note = form.querySelector('#feedback-note');
+  const text = form.querySelector('textarea'), content = text.value.trim();
+  if (!content) return;
+  button.disabled = true;
+  note.textContent = 'Đang gửi, có thể mất tới một phút…';
+  try {
+    await sendFeedback(content);
+    text.value = '';
+    note.textContent = 'Đã gửi, cảm ơn bạn!';
+  } catch (err) {
+    note.textContent = `Chưa gửi được: ${err.message}`;
+  }
+  button.disabled = false;
+}
+
 // ---------- tài khoản ----------
 let notice = '';
 function drawAccount() {
@@ -267,7 +296,7 @@ async function signOut() {
     if (!confirm(`Chưa gửi được phần tiến độ mới nhất (${e.message}). Vẫn đăng xuất?`)) return;
   }
   await logout();
-  notice = ''; loadProgress(); home();
+  notice = ''; loadProgress(); loadSettings(); home();
 }
 async function start() {
   home();
@@ -280,6 +309,7 @@ async function start() {
     await sync.pull();
     notice = '';
     loadProgress();
+    loadSettings();
     // Đang làm bài thì không vẽ lại trang chủ, về trang chủ sẽ thấy tiến độ mới
     if ($('#account')) home();
   } catch (e) {

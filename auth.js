@@ -66,6 +66,17 @@ export async function accessToken() {
   });
 }
 
+/** Token của khách, để gửi góp ý khi chưa đăng nhập. Giữ trong bộ nhớ, tải lại trang là hết. */
+let guest = null;
+export async function guestToken() {
+  if (guest && guest.expires - Date.now() > 60_000) return guest.token;
+  const res = await fetch(`${API}/auth/signup`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  if (!res.ok) throw new Error(res.status === 429 ? 'nhiều người đang gửi, thử lại sau' : `máy chủ báo lỗi HTTP ${res.status}`);
+  const data = await res.json();
+  guest = { token: data.access_token, expires: Date.now() + data.expires_in * 1000 };
+  return guest.token;
+}
+
 export async function logout() {
   const token = session()?.access;
   store.remove('session');

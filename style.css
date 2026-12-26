@@ -74,3 +74,4 @@ label.switch { display: flex; align-items: center; gap: 10px; }
 .account[hidden] { display: none; }
 .account .grow { flex: 1; min-width: 0; }
 .nav[hidden] { display: none; }
+textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; resize: vertical; }
