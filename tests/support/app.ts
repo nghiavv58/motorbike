@@ -36,6 +36,15 @@ export class App {
     await this.synced();
   }
 
+  async submitEmail(action: 'Đăng nhập' | 'Đăng ký', email: string, password: string) {
+    const dialog = this.page.getByRole('dialog');
+    if (!(await dialog.isVisible())) await this.page.getByRole('button', { name: 'Dùng email' }).click();
+    if (!(await dialog.getByRole('heading', { name: action }).isVisible())) await this.page.locator('#email-switch').click();
+    await dialog.getByLabel('Email').fill(email);
+    await dialog.getByLabel('Mật khẩu', { exact: true }).fill(password);
+    await this.page.locator('#email-submit').click();
+  }
+
   async synced() {
     await expect(this.account).toContainText('Đã lưu theo tài khoản');
   }

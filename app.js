@@ -1,5 +1,5 @@
 import { API } from './config.js';
-import { finishLogin, login, logout, session } from './auth.js';
+import { finishLogin, login, loginWithPassword, register, logout, session } from './auth.js';
 import { sendFeedback } from './feedback.js';
 import { store } from './store.js';
 import * as sync from './sync.js';
@@ -292,10 +292,13 @@ function drawAccount() {
   if (!box) return;
   box.hidden = !API;
   const user = session();
+  box.classList.toggle('guest', !user);
   box.innerHTML = user
     ? `<span class="grow"><b>${esc(user.name)}</b><div class="muted">${esc(notice || 'Đã lưu theo tài khoản')}</div></span><button class="btn" id="logout">Đăng xuất</button>`
-    : `<span class="grow"><b>Lưu tiến độ theo tài khoản</b><div class="muted">${esc(notice || 'Học tiếp được trên máy khác')}</div></span><button class="btn primary" id="login">Đăng nhập Google</button>`;
-  if (user) $('#logout').onclick = signOut; else $('#login').onclick = signIn;
+    : `<span class="grow"><b>Lưu tiến độ theo tài khoản</b><div class="muted">${esc(notice || 'Học tiếp được trên máy khác')}</div></span><span class="account-buttons"><button class="btn primary" id="login">Đăng nhập Google</button><button class="btn" id="login-email">Dùng email</button></span>`;
+  if (user) { $('#logout').onclick = signOut; return; }
+  $('#login').onclick = signIn;
+  $('#login-email').onclick = () => { drawEmailForm('login'); $('#email-dialog').showModal(); };
 }
 function setNotice(text) { notice = text; drawAccount(); }
 sync.onStatus(setNotice);
@@ -305,6 +308,49 @@ function signIn(e) {
   setNotice('Đang mở Google, có thể mất tới một phút…');
   login();
 }
+// ---------- email và mật khẩu ----------
+const EMAIL_FORMS = {
+  login: { title: 'Đăng nhập', other: 'register', link: 'Chưa có tài khoản? Đăng ký' },
+  register: { title: 'Đăng ký', other: 'login', link: 'Đã có tài khoản? Đăng nhập' },
+};
+let emailForm = 'login';
+function drawEmailForm(name, note = '', isError = false) {
+  emailForm = name;
+  const form = EMAIL_FORMS[name], password = $('#password');
+  $('#email-title').textContent = $('#email-submit').textContent = form.title;
+  $('#email-switch').textContent = form.link;
+  password.autocomplete = name === 'login' ? 'current-password' : 'new-password';
+  password.minLength = name === 'login' ? 0 : 8;
+  password.placeholder = name === 'login' ? '' : 'Ít nhất 8 ký tự';
+  $('#email-note').textContent = note;
+  $('#email-note').classList.toggle('error', isError);
+}
+$('#email-switch').onclick = () => drawEmailForm(EMAIL_FORMS[emailForm].other);
+$('#email-close').onclick = () => $('#email-dialog').close();
+$('#show-password').onchange = e => { $('#password').type = e.target.checked ? 'text' : 'password'; };
+$('#email-dialog').onclose = () => { $('#password').value = ''; $('#show-password').checked = false; $('#password').type = 'password'; };
+$('#email-form').onsubmit = async e => {
+  e.preventDefault();
+  const name = emailForm, email = $('#email').value.trim(), password = $('#password').value;
+  const buttons = [$('#email-submit'), $('#email-switch')];
+  buttons.forEach(b => { b.disabled = true; });
+  drawEmailForm(name, 'Đang gửi, có thể mất tới một phút…');
+  try {
+    if (name === 'login') {
+      await loginWithPassword(email, password);
+      $('#email-dialog').close();
+      await loadAccount();
+    } else {
+      await register(email, password);
+      $('#password').value = '';
+      drawEmailForm('login', `Đã gửi thư tới ${email}. Mở thư và bấm link xác nhận, xem cả mục thư rác. Không thấy thư thì có thể email này đã có tài khoản, hãy thử đăng nhập.`);
+    }
+  } catch (err) {
+    drawEmailForm(name, err.message, true);
+  }
+  buttons.forEach(b => { b.disabled = false; });
+};
+
 async function signOut() {
   try {
     await sync.leave();
@@ -314,13 +360,9 @@ async function signOut() {
   await logout();
   notice = ''; loadProgress(); loadSettings(); home();
 }
-async function start() {
-  home();
-  if (!API) return;
+/** Vừa đăng nhập xong: lấy tiến độ và cài đặt của tài khoản. */
+async function loadAccount() {
   try {
-    if (new URLSearchParams(location.search).has('code')) setNotice('Đang đăng nhập…');
-    await finishLogin();
-    if (!session()) { drawAccount(); return; }
     setNotice('Đang tải tiến độ…');
     await sync.pull();
     notice = '';
@@ -328,6 +370,18 @@ async function start() {
     loadSettings();
     // Đang làm bài thì không vẽ lại trang chủ, về trang chủ sẽ thấy tiến độ mới
     if ($('#account')) home();
+  } catch (e) {
+    setNotice(e.message);
+  }
+}
+async function start() {
+  home();
+  if (!API) return;
+  try {
+    if (new URLSearchParams(location.search).has('code')) setNotice('Đang đăng nhập…');
+    await finishLogin();
+    if (!session()) { drawAccount(); return; }
+    await loadAccount();
   } catch (e) {
     setNotice(e.message);
   }

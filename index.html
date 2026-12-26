@@ -11,6 +11,17 @@
 <body>
 <header><div class="sign"><button id="back" hidden aria-label="Quay lại">‹</button><h1 id="title">Ôn thi A1</h1><span id="timer" class="timer" hidden></span></div></header>
 <main id="view"></main>
+<dialog id="email-dialog" aria-labelledby="email-title">
+<form id="email-form">
+  <h2 id="email-title"></h2>
+  <label>Email<input type="email" id="email" autocomplete="username" required></label>
+  <label>Mật khẩu<input type="password" id="password" required></label>
+  <label class="switch"><input type="checkbox" id="show-password"><span>Hiện mật khẩu</span></label>
+  <p id="email-note" role="status"></p>
+  <button class="btn primary" id="email-submit"></button>
+  <div class="dialog-foot"><button type="button" class="link" id="email-switch"></button><button type="button" class="link" id="email-close">Đóng</button></div>
+</form>
+</dialog>
 <nav class="nav" id="nav" hidden></nav>
 <script type="module" src="app.js"></script>
 </body>

@@ -22,9 +22,19 @@ export class FakeServer {
   googleError = '';
   offline = false;
   sessionRevoked = false;
+  /** Tài khoản email: mật khẩu và đã bấm link trong thư chưa. */
+  readonly emails = new Map<string, { password: string; confirmed: boolean }>();
+  /** Link trong thư xác nhận gần nhất. */
+  mailLink = '';
   readonly feedback: { user: string; content: string }[] = [];
   private readonly accounts = new Map<string, Account>();
   private readonly codes = new Map<string, { challenge: string | null; user: string }>();
+
+  /** Bấm link trong thư: xác nhận email, trả về địa chỉ trang sẽ mở. */
+  confirmEmail(email: string): string {
+    this.emails.get(email)!.confirmed = true;
+    return this.mailLink;
+  }
 
   account(user: string): Account {
     let found = this.accounts.get(user);
@@ -104,6 +114,16 @@ export class FakeServer {
       }
       return { status: 302, redirect: back.href };
     }
+    if (path === 'signup' && request.postDataJSON().email) {
+      const { email, password, code_challenge } = request.postDataJSON();
+      if (!this.emails.get(email)?.confirmed) {
+        this.emails.set(email, { password, confirmed: false });
+        const code = randomUUID();
+        this.codes.set(code, { challenge: code_challenge, user: email });
+        this.mailLink = `${query.get('redirect_to')}?code=${code}`;
+      }
+      return { status: 200, body: { email } }; // email đã có tài khoản cũng trả lời y hệt
+    }
     if (path === 'signup') return { status: 200, body: { access_token: makeToken('khach'), expires_in: 3600 } };
     if (path === 'logout') return { status: 204 };
 
@@ -114,6 +134,11 @@ export class FakeServer {
     const body = request.postDataJSON();
     if (query.get('grant_type') === 'refresh_token') {
       return this.sessionRevoked ? { status: 400, body: {} } : session(body.refresh_token);
+    }
+    if (query.get('grant_type') === 'password') {
+      const found = this.emails.get(body.email);
+      if (found?.password !== body.password) return { status: 400, body: { error_code: 'invalid_credentials' } };
+      return found?.confirmed ? session(body.email) : { status: 400, body: { error_code: 'email_not_confirmed' } };
     }
     // Mã đăng nhập chỉ dùng một lần và phải đúng máy đã xin
     const code = this.codes.get(body.auth_code);

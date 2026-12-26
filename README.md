@@ -5,7 +5,7 @@ Trang ôn 250 câu hỏi sát hạch lái xe hạng A1 và 25 đề thi thử. H
 | File | Nội dung |
 |---|---|
 | `app.js` | Màn hình học, thi, kết quả |
-| `auth.js` | Đăng nhập Google (Supabase Auth, kiểu PKCE) |
+| `auth.js` | Đăng nhập Google hoặc email + mật khẩu (Supabase Auth, kiểu PKCE) |
 | `sync.js` | Đồng bộ tiến độ và cài đặt theo tài khoản |
 | `feedback.js` | Gửi góp ý, không cần đăng nhập |
 | `theme.js` | Giao diện sáng / tối / theo máy |
