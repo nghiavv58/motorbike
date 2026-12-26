@@ -1,0 +1,15 @@
+# Ôn thi A1
+
+Trang ôn 250 câu hỏi sát hạch lái xe hạng A1 và 25 đề thi thử. HTML, CSS, JavaScript thuần, không cần build; Vercel deploy nhánh `main`.
+
+| File | Nội dung |
+|---|---|
+| `app.js` | Màn hình học, thi, kết quả |
+| `auth.js` | Đăng nhập Google (Supabase Auth, kiểu PKCE) |
+| `sync.js` | Đồng bộ tiến độ theo tài khoản |
+| `config.js` | Địa chỉ API. Để trống thì ẩn đăng nhập |
+| `data.json`, `images/` | Câu hỏi và hình |
+
+Không đăng nhập vẫn dùng được, tiến độ lưu trên trình duyệt. Đăng nhập thì tiến độ có trên trình duyệt được đưa lên tài khoản.
+
+Chạy thử: `python3 -m http.server 3000 --bind 127.0.0.1` rồi mở `http://localhost:3000`.
