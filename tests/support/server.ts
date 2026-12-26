@@ -21,6 +21,7 @@ export class FakeServer {
   googleUser = 'A';
   googleError = '';
   offline = false;
+  mailBroken = false;
   sessionRevoked = false;
   /** Tài khoản email: mật khẩu và đã bấm link trong thư chưa. */
   readonly emails = new Map<string, { password: string; confirmed: boolean }>();
@@ -115,6 +116,7 @@ export class FakeServer {
       return { status: 302, redirect: back.href };
     }
     if (path === 'signup' && request.postDataJSON().email) {
+      if (this.mailBroken) return { status: 500, body: { error_code: 'unexpected_failure' } };
       const { email, password, code_challenge } = request.postDataJSON();
       if (!this.emails.get(email)?.confirmed) {
         this.emails.set(email, { password, confirmed: false });

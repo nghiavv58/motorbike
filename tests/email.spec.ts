@@ -58,3 +58,10 @@ test('email: đăng ký cần mật khẩu từ 8 ký tự, đóng khung thì xo
   await app.page.getByRole('button', { name: 'Đóng' }).click();
   await expect(app.page.locator('#password')).toHaveValue('');
 });
+
+test('email: máy chủ không gửi được thư thì báo và giữ lại những gì đã nhập', async ({ app, server }) => {
+  server.mailBroken = true;
+  await app.submitEmail('Đăng ký', email, password);
+  await expect(app.page.locator('#email-note')).toContainText('chưa gửi được thư xác nhận');
+  await expect(app.page.locator('#email')).toHaveValue(email);
+});

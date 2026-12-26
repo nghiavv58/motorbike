@@ -60,7 +60,11 @@ export const loginWithPassword = (email, password) => requestToken('password', {
 /** Tạo tài khoản. Máy chủ gửi thư, bấm link trong thư thì quay lại trang này. */
 export async function register(email, password) {
   const back = new URLSearchParams({ redirect_to: `${location.origin}/` });
-  await post(`signup?${back}`, { email, password, ...await createChallenge() });
+  try {
+    await post(`signup?${back}`, { email, password, ...await createChallenge() });
+  } catch (e) {
+    throw e.status === 500 ? new Error('Máy chủ chưa gửi được thư xác nhận. Hãy thử lại sau, hoặc dùng nút Đăng nhập Google') : e;
+  }
 }
 
 /** Google hoặc thư xác nhận vừa chuyển về: đổi mã lấy token. Không phải thì bỏ qua. */
