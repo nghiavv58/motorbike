@@ -15,7 +15,7 @@ let stats, results;
 function loadProgress() { stats = store.get('stats', {}); results = store.get('results', {}); }
 loadProgress();
 let settings;
-function loadSettings() { settings = store.get('settings', { shuffle: false }); }
+function loadSettings() { settings = store.get('settings', { shuffle: false }); globalThis.applyTheme(); }
 loadSettings();
 function record(id, ok) {
   const s = { r: ok, w: (stats[id]?.w ?? 0) + (ok ? 0 : 1), at: Date.now() };
@@ -42,11 +42,21 @@ let timerId = null;
 function stopTimer() { clearInterval(timerId); timerId = null; $('#timer').hidden = true; }
 
 function setHeader(title, backTo) {
+  $('#view').className = backTo ? '' : 'home';
   $('#title').textContent = title;
   const b = $('#back'); b.hidden = !backTo; b.onclick = backTo || null;
   window.scrollTo(0, 0);
 }
 function setNav(html) { const n = $('#nav'); n.hidden = !html; n.innerHTML = html || ''; }
+
+// Hình theo biển báo: biển hiệu lệnh, biển nguy hiểm, biển cấm, biển chỉ dẫn
+const svg = body => `<svg viewBox="0 0 44 44" aria-hidden="true">${body}</svg>`;
+const SIGNS = {
+  random: svg('<circle cx="22" cy="22" r="20" fill="#0a4f9e" stroke="#fff" stroke-width="2"/><path d="M22 12v11l7 5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'),
+  liet: svg('<path d="M22 5 40 37H4Z" fill="#ffc629" stroke="#c8172b" stroke-width="4" stroke-linejoin="round"/><path d="M22 16v10" stroke="#161b20" stroke-width="4" stroke-linecap="round"/><circle cx="22" cy="32" r="2.3" fill="#161b20"/>'),
+  wrong: svg('<circle cx="22" cy="22" r="20" fill="#c8172b" stroke="#fff" stroke-width="2"/><rect x="10" y="18" width="24" height="8" rx="1" fill="#fff"/>'),
+  all: svg('<rect x="3" y="3" width="38" height="38" rx="6" fill="#0a4f9e" stroke="#fff" stroke-width="2"/><path d="M17 35 20 9M27 35 24 9" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M22 12v4m0 5v4m0 5v4" stroke="#ffc629" stroke-width="2.4"/>'),
+};
 
 // ---------- trang chủ ----------
 function home() {
@@ -56,47 +66,53 @@ function home() {
   const lietRight = LIET.filter(isRight).length;
   const topicRows = DATA.topics.map((t, i) => {
     const qs = ALL.filter(q => q.t === i), r = qs.filter(isRight).length;
-    return `<button class="row" data-topic="${i}"><span class="grow"><b>${esc(t)}</b>
-      <div class="muted">${r}/${qs.length} câu đã đúng</div><div class="bar"><i style="width:${100 * r / qs.length}%"></i></div></span>›</button>`;
+    return `<button class="topic" data-topic="${i}"><b>${esc(t)}</b><span class="muted">${r}/${qs.length}</span>
+      <span class="bar"><i style="width:${100 * r / qs.length}%"></i></span></button>`;
   }).join('');
   const testRows = DATA.tests.map((_, i) => {
     const res = results['t' + i];
-    return `<button class="dot" data-test="${i}" title="Đề ${i + 1}">${i + 1}${res ? (res.passed ? ' ✓' : ' ✗') : ''}</button>`;
+    const state = res ? `, ${res.passed ? 'đạt' : 'chưa đạt'} ${res.score}/${EXAM.n}` : '';
+    return `<button class="dot ${res ? (res.passed ? 'right' : 'wrong') : ''}" data-test="${i}" title="Đề ${i + 1}${state}" aria-label="Đề ${i + 1}${state}">${i + 1}</button>`;
   }).join('');
-  $('#view').innerHTML = `
-    <div class="card account" id="account" hidden></div>
-    <div class="card"><div class="grid2">
-      <div><div class="stat">${right}<span class="muted">/${ALL.length}</span></div><div class="muted">câu đã trả lời đúng</div></div>
-      <div><div class="stat" style="color:var(--bad)">${lietRight}<span class="muted">/${LIET.length}</span></div><div class="muted">câu điểm liệt đã đúng</div></div>
-    </div><div class="bar"><i style="width:${100 * right / ALL.length}%"></i></div></div>
-
-    <div class="grid2">
-      <button class="tile" id="go-random"><b>🎲 Đề ngẫu nhiên</b><span class="muted">${EXAM.n} câu · ${EXAM.minutes} phút</span></button>
-      <button class="tile" id="go-liet"><b>⚠️ 20 câu điểm liệt</b><span class="muted">Sai 1 câu là trượt</span></button>
-      <button class="tile" id="go-wrong"><b>✗ Câu hay sai</b><span class="muted">${wrong} câu</span></button>
-      <button class="tile" id="go-all"><b>📚 Học tất cả</b><span class="muted">${ALL.length} câu</span></button>
+  $('#view').innerHTML = `<div class="home-grid">
+    <div>
+      <div class="card hero">
+        <div><div class="stat">${right}<span class="muted">/${ALL.length}</span></div><p>câu đã trả lời đúng</p></div>
+        <div class="road" role="img" aria-label="Đã đi được ${Math.round(100 * right / ALL.length)}% chặng đường"><i style="width:${100 * right / ALL.length}%"></i></div>
+        <p class="liet-line">${SIGNS.liet}<span>Câu điểm liệt đã đúng: <b>${lietRight}/${LIET.length}</b></span></p>
+      </div>
+      <div class="card account" id="account" hidden></div>
+      <section><h2>Luyện tập</h2><div class="modes">
+        <button class="tile" id="go-random">${SIGNS.random}<span><b>Thi thử ngẫu nhiên</b><span class="muted">${EXAM.n} câu, ${EXAM.minutes} phút</span></span></button>
+        <button class="tile" id="go-liet">${SIGNS.liet}<span><b>20 câu điểm liệt</b><span class="muted">Sai 1 câu là trượt</span></span></button>
+        <button class="tile" id="go-wrong">${SIGNS.wrong}<span><b>Câu hay sai</b><span class="muted">${wrong} câu cần ôn lại</span></span></button>
+        <button class="tile" id="go-all">${SIGNS.all}<span><b>Học tất cả</b><span class="muted">${ALL.length} câu</span></span></button>
+      </div></section>
+      <section><h2>Theo chủ đề</h2><div class="topics">${topicRows}</div></section>
     </div>
-
-    <h2>Học theo chủ đề</h2>${topicRows}
-
-    <h2>25 đề thi thử</h2>
-    <div class="card"><div class="dots">${testRows}</div>
-      <p class="muted" style="margin:10px 0 0">${EXAM.n} câu · ${EXAM.minutes} phút · đúng từ ${EXAM.pass} câu là đạt · sai câu điểm liệt là trượt.</p></div>
-
-    <h2>Cài đặt</h2>
-    <div class="card">
-      <label class="switch"><input type="checkbox" id="opt-shuffle" ${settings.shuffle ? 'checked' : ''}>
-        <span>Trộn thứ tự đáp án <span class="muted">(học theo nội dung, không theo số thứ tự)</span></span></label>
-      <p><button class="btn danger" id="reset">Xoá tiến độ học</button></p>
-      <p class="muted">Bộ 250 câu hạng A1 (Công văn 2262/CSGT-P5). Số câu theo bộ 600. ${session() ? 'Tiến độ lưu theo tài khoản của bạn.' : 'Tiến độ lưu trên trình duyệt của máy này.'}</p>
-    </div>
-
-    ${API ? `<h2>Góp ý</h2>
-    <form class="card" id="feedback">
-      <textarea id="feedback-text" rows="3" maxlength="4900" required placeholder="Câu nào sai, cần thêm gì…" aria-label="Nội dung góp ý"></textarea>
-      <p class="muted" id="feedback-note" role="status">Không cần đăng nhập.</p>
-      <button class="btn primary">Gửi góp ý</button>
-    </form>` : ''}`;
+    <div>
+      <section><h2>25 đề thi thử</h2><div class="card"><div class="dots">${testRows}</div>
+        <p class="muted exam-rule">Đúng từ ${EXAM.pass}/${EXAM.n} câu là đạt. Sai câu điểm liệt là trượt.</p></div></section>
+      <section><h2>Cài đặt</h2><div class="card settings">
+        <fieldset class="theme"><legend>Giao diện</legend><div class="segments">
+          ${[['auto', 'Theo máy'], ['light', 'Sáng'], ['dark', 'Tối']].map(([v, name]) =>
+            `<label><input type="radio" name="theme" value="${v}" ${(settings.theme || 'auto') === v ? 'checked' : ''}><span>${name}</span></label>`).join('')}
+        </div></fieldset>
+        <label class="switch"><input type="checkbox" id="opt-shuffle" ${settings.shuffle ? 'checked' : ''}>
+          <span><b>Trộn thứ tự đáp án</b><br><span class="muted">Để nhớ nội dung, không nhớ vị trí</span></span></label>
+        <button class="btn danger" id="reset">Xoá tiến độ học</button>
+        <p class="muted">${session() ? 'Tiến độ lưu theo tài khoản của bạn.' : 'Tiến độ lưu trên trình duyệt của máy này.'} Bộ 250 câu hạng A1 theo Công văn 2262/CSGT-P5, số câu theo bộ 600.</p>
+      </div></section>
+      ${API ? `<section><h2>Góp ý</h2>
+      <form class="card" id="feedback">
+        <textarea id="feedback-text" rows="3" maxlength="4900" required placeholder="Câu nào sai, cần thêm gì…" aria-label="Nội dung góp ý"></textarea>
+        <p class="muted" id="feedback-note" role="status">Không cần đăng nhập.</p>
+        <button class="btn primary">Gửi góp ý</button>
+      </form></section>` : ''}
+    </div></div>`;
+  $('#view').querySelectorAll('[name=theme]').forEach(r => r.onchange = () => {
+    settings.theme = r.value; sync.saveSettings(settings); globalThis.applyTheme();
+  });
   if (API) $('#feedback').onsubmit = submitFeedback;
   $('#view').querySelectorAll('[data-topic]').forEach(b => b.onclick = () => {
     const i = +b.dataset.topic; study(DATA.topics[i], ALL.filter(q => q.t === i));
@@ -145,7 +161,7 @@ function renderQuestion(it, label, mode) {
   }
   return `<div class="card">
     <div class="qhead"><b>${label}</b><span class="muted">Câu ${q.id}/600 · ${esc(DATA.topics[q.t])}</span>
-      ${q.liet ? '<span class="pill liet">ĐIỂM LIỆT</span>' : ''} ${verdict}</div>
+      ${q.liet ? '<span class="pill liet">Điểm liệt</span>' : ''} ${verdict}</div>
     <p class="qtext">${md(q.q)}</p>
     ${q.img ? `<img class="qimg" src="images/${q.img}" alt="Hình câu ${q.id}">` : ''}
     ${opts}
@@ -236,7 +252,7 @@ function review(title, items, score, passed, lietFail) {
     const list = items.map((x, k) => [x, k]).filter(([x]) => !filterWrong || x.pick !== x.q.a);
     $('#view').innerHTML = `
       <div class="card result"><div class="big ${passed ? 'pass' : 'fail'}">${score}/${items.length}</div>
-        <div class="${passed ? 'pass' : 'fail'}"><b>${passed ? 'ĐẠT' : 'KHÔNG ĐẠT'}</b></div><p class="muted">${reason}</p>
+        <div class="verdict ${passed ? 'pass' : 'fail'}">${passed ? 'Đạt' : 'Chưa đạt'}</div><p class="muted">${reason}</p>
         <div class="dots">${dots}</div></div>
       <label class="switch card"><input type="checkbox" id="only-wrong" ${filterWrong ? 'checked' : ''}> Chỉ xem câu sai</label>
       ${list.map(([x, k]) => `<div id="r${k}">${renderQuestion(x, `Câu ${k + 1}.`, 'review')}</div>`).join('') || '<div class="empty">Không có câu sai 🎉</div>'}`;
