@@ -73,3 +73,4 @@ label.switch { display: flex; align-items: center; gap: 10px; }
 .account { display: flex; align-items: center; gap: 12px; }
 .account[hidden] { display: none; }
 .account .grow { flex: 1; min-width: 0; }
+.nav[hidden] { display: none; }
