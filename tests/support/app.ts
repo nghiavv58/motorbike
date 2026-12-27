@@ -8,6 +8,8 @@ interface Question {
   a: number;
   img: string | null;
   liet: boolean;
+  /** Giải thích, hiện sau khi trả lời. */
+  e: string;
 }
 export const data: { questions: Question[]; tests: number[][] } = JSON.parse(
   fs.readFileSync(path.join(__dirname, '../../data.json'), 'utf8'),

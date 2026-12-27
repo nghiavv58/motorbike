@@ -17,6 +17,14 @@ test('học: chọn sai thì hiện đáp án đúng và vào mục câu hay sai
   await expect(app.page.locator('#go-wrong')).toContainText('1 câu cần ôn lại');
 });
 
+test('học: chọn xong mới hiện giải thích, câu nào cũng có', async ({ app }) => {
+  expect(data.questions.filter((q) => !q.e?.trim()).map((q) => q.id)).toEqual([]);
+  await app.page.locator('#go-all').click();
+  await expect(app.page.locator('.exp')).toHaveCount(0);
+  await app.pick(data.questions[0].a);
+  await expect(app.page.locator('.exp')).toContainText('Giải thích:');
+});
+
 const normal = questionsOf(0).filter((q) => !q.liet);
 const liet = questionsOf(0).filter((q) => q.liet);
 const exams = [
